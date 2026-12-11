@@ -481,8 +481,18 @@ Vite preview is for local build inspection, not production hosting. Production p
 
 ## Security and operational notes
 
-Keep secrets outside source control, restrict database network access, use HTTPS and replace demo credentials before deployment. Audit history is recorded for new supported mutations, not reconstructed for earlier activity; the audit list is limited to the latest 500 records. Production hardening, backup automation and integration testing should be completed before live use.
+- Environment variables and sensitive credentials should not be committed to source control.
 
-Setup instructions are based on the supplied README. The application source and live database were not independently verified for this revision.
+- JWT authentication and role-based access control are used to protect application resources.
+
+- Database access should be restricted to authorized services.
+
+- HTTPS should be configured for production deployment.
+
+- Demo credentials should be replaced before production use.
+
+- Audit logs maintain a history of supported application activities, with the latest 10 records available for review.
+
+- Regular database backups, monitoring and additional integration testing are recommended before production deployment.
 
 
