@@ -4,16 +4,24 @@ ABC Private Limited
 
 ## Contents
 
+- [Overview](#overview)
+- [Features](#features)
 - [Technology stack](#technology-stack)
+- [Application architecture](#application-architecture)
 - [Installation and setup](#installation-and-setup)
 - [Demo credentials](#demo-credentials)
 - [Role permissions](#role-permissions)
 - [Role-wise testing](#role-wise-testing)
 - [Project structure](#project-structure)
+- [Backend structure and request flow](#backend-structure-and-request-flow)
+- [Frontend structure](#frontend-structure)
 - [Database design](#database-design)
 - [REST API reference](#rest-api-reference)
+- [Depreciation and disposal logic](#depreciation-and-disposal-logic)
 - [Build and deployment](#build-and-deployment)
 - [Troubleshooting](#troubleshooting)
+- [Submission documents](#submission-documents)
+- [Security and operational notes](#security-and-operational-notes)
 
 ## Overview
 
@@ -59,7 +67,7 @@ flowchart LR
 
 ### Prerequisites
 
-- Node.js 24 LTS recommended (Vite 8 requires a compatible modern Node.js version; use at least Node 20.19 or 22.12 if using those release lines).
+- Node.js 24 LTS (recommended).
 - npm, bundled with Node.js.
 - PostgreSQL 16 recommended; a running local instance and database credentials.
 - pgAdmin 4 or PostgreSQL `psql` command-line client.
@@ -82,7 +90,7 @@ cd backend
 npm ci
 ```
 
-Copy `.env.example` to `.env` using PowerShell:
+If `backend/.env.example` is included, copy it to `.env` using PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
@@ -90,7 +98,7 @@ Copy-Item .env.example .env
 
 On Linux/macOS use `cp .env.example .env` instead. Do not overwrite an existing working `.env` without backing it up.
 
-Edit `backend/.env`:
+If the example file is missing, create `backend/.env` manually. Set the following values:
 
 ```dotenv
 DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/fams_db?schema=public"
@@ -131,10 +139,10 @@ psql -U postgres -c "CREATE DATABASE fams_db;"
 In pgAdmin select the new database, open Query Tool, load `04_FAMS_Database.sql` and execute it. Alternatively:
 
 ```bash
-psql -U postgres -d fams_db -v ON_ERROR_STOP=1 -f "PATH_TO_SQL/04_FAMS_Database.sql"
+psql -U postgres -d fams_db -v ON_ERROR_STOP=1 -f "../04_FAMS_Database.sql"
 ```
 
-Replace `PATH_TO_SQL` with the actual folder. The SQL includes schema and fictional sample records. With `DATABASE_URL` pointing to the imported database, run from `backend`:
+Run this command from the backend directory. The SQL includes schema and fictional sample records. With `DATABASE_URL` pointing to the imported database, run from `backend`:
 
 ```bash
 npx prisma migrate resolve --applied 20261209181355_initial_setup
@@ -227,7 +235,7 @@ These are local demonstration credentials only. Replace or disable them before p
 |---|---|---|---|
 | View assets, categories, dashboard and valuation | Yes | Yes | Yes |
 | Create/update categories | Yes | Yes | No |
-| Delete categories | Yes | No* | No |
+| Delete categories | Yes | No | No |
 | Register assets | No | No | Yes |
 | Edit own pending/rejected assets | No | No | Yes |
 | Approve/reject pending assets | No | Yes | No |
@@ -235,7 +243,7 @@ These are local demonstration credentials only. Replace or disable them before p
 | Manage users | Yes | No | No |
 | View audit logs | Yes | Yes | No |
 
-\* The supplied ZIP authorizes only administrators to delete categories. If the local manager-delete change has been applied, update this row to match that source. Referenced categories must not be removed in violation of database constraints.
+Categories associated with existing assets must not be deleted, to maintain database integrity.
 
 ## Role-wise testing
 
@@ -277,15 +285,22 @@ Use the demo accounts above. Log out before switching roles, or use separate bro
 - Send requests using a role without the required permission; expect 403.
 - Verify that invalid financial inputs and duplicate asset codes are rejected.
 
-These are manual verification steps with expected behavior, not recorded test results.
+Follow these steps to verify application functionality and role-based access.
 
 ## Project structure
 
 ```text
-FAMS_Updated/
+FAMS_Project/
 ├── README.md
+├── 01_Technology_Stack.pdf
+├── 02_Application Architecture.png
+├── 03_Database ER Diagram.pdf
+├── 04_FAMS_Database.sql
+├── 06_Server_Configuration.pdf
+├── 07_FAMS_Software_Testing.pdf
+├── FAMS_Technical_Presentation.pptx
 ├── backend/
-│   ├── .env
+│   ├── .gitignore
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── tsconfig.json
@@ -304,7 +319,8 @@ FAMS_Updated/
 │       ├── types/
 │       └── utils/
 └── frontend/
-    ├── .env
+    ├── .gitignore
+    ├── .env.example
     ├── package.json
     ├── package-lock.json
     ├── vite.config.ts
@@ -349,7 +365,7 @@ A protected request passes through the Express routes and authentication/role ch
 | `src/context/` | Shared application state, including authentication |
 | `src/components/` | Reusable UI components |
 | `src/layouts/` | Application layouts |
-| `src/pages/auth/` | Authentication pages |
+| `src/pages/auth/` | Login, dashboard and asset management pages |
 | `src/routes/` | Navigation and route configuration |
 | `src/types/`, `src/utils/` | Shared types and utilities |
 
@@ -365,6 +381,20 @@ A protected request passes through the Express routes and authentication/role ch
 | AuditLog | User actions and change history |
 
 Assets belong to a category and creator, can have multiple approvals and at most one disposal. Users are referenced by creation, review, disposal and audit records. Depreciation is calculated dynamically, not stored in a separate schedule table.
+
+### Database relationships
+
+| Relationship | Cardinality |
+|---|---|
+| User → Asset | One-to-many |
+| Category → Asset | One-to-many |
+| Asset → Approval | One-to-many |
+| Asset → Disposal | One-to-zero-or-one |
+| User → Approval | One-to-many |
+| User → Disposal | One-to-many |
+| User → AuditLog | One-to-many |
+
+Primary keys uniquely identify records, while foreign keys maintain referential integrity.
 
 ## REST API reference
 
@@ -481,18 +511,10 @@ Vite preview is for local build inspection, not production hosting. Production p
 
 ## Security and operational notes
 
-- Environment variables and sensitive credentials should not be committed to source control.
-
-- JWT authentication and role-based access control are used to protect application resources.
-
-- Database access should be restricted to authorized services.
-
-- HTTPS should be configured for production deployment.
-
-- Demo credentials should be replaced before production use.
-
-- Audit logs maintain a history of supported application activities, with the latest 10 records available for review.
-
+- Keep environment files and sensitive credentials outside source control.
+- JWT authentication and role-based access control protect application resources.
+- Restrict database access to authorized services.
+- Configure HTTPS for production deployment.
+- Replace or disable demo credentials before production use.
+- Audit logs record supported application activities and financial operations for authorized review.
 - Regular database backups, monitoring and additional integration testing are recommended before production deployment.
-
-
