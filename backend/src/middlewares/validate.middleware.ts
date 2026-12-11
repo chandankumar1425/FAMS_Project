@@ -1,0 +1,39 @@
+import {
+  Request,
+  Response,
+  NextFunction,
+} from "express";
+
+import { ZodTypeAny } from "zod";
+
+export const validate = (
+  schema: ZodTypeAny
+) => {
+  return (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ) => {
+    const result = schema.safeParse(
+      req.body
+    );
+
+    if (!result.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+
+        errors: result.error.errors.map(
+          (issue) => ({
+            field: issue.path.join("."),
+            message: issue.message,
+          })
+        ),
+      });
+    }
+
+    req.body = result.data;
+
+    next();
+  };
+};

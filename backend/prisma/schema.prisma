@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  FINANCE_MANAGER
+  ACCOUNTANT
+}
+
+enum AssetStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DISPOSED
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+}
+
+enum DepreciationMethod {
+  STRAIGHT_LINE
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assets     Asset[]
+  categories Category[]
+  approvals  Approval[]
+  disposals  Disposal[]
+  auditLogs  AuditLog[]
+}
+
+model Category {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String   @unique
+  description       String?
+  defaultUsefulLife Int
+  createdById       String   @db.Uuid
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  createdBy User    @relation(fields: [createdById], references: [id])
+  assets    Asset[]
+}
+
+model Asset {
+  id                 String   @id @default(uuid()) @db.Uuid
+  assetCode          String   @unique
+  assetName          String
+  categoryId         String   @db.Uuid
+  purchaseDate       DateTime @db.Date
+  purchaseCost       Decimal  @db.Decimal(15, 2)
+  capitalizationDate DateTime @db.Date
+  residualValue      Decimal  @db.Decimal(15, 2)
+  usefulLife         Int
+
+  depreciationMethod DepreciationMethod @default(STRAIGHT_LINE)
+  status             AssetStatus        @default(PENDING)
+
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category  Category   @relation(fields: [categoryId], references: [id])
+  createdBy User       @relation(fields: [createdById], references: [id])
+  approvals Approval[]
+  disposal  Disposal?
+
+  @@index([categoryId])
+  @@index([status])
+}
+
+model Approval {
+  id           String           @id @default(uuid()) @db.Uuid
+  assetId      String           @db.Uuid
+  reviewedById String           @db.Uuid
+  decision     ApprovalDecision
+  remarks      String?
+  createdAt    DateTime         @default(now())
+
+  asset      Asset @relation(fields: [assetId], references: [id])
+  reviewedBy User  @relation(fields: [reviewedById], references: [id])
+}
+
+model Disposal {
+  id                      String   @id @default(uuid()) @db.Uuid
+  assetId                 String   @unique @db.Uuid
+  disposalDate            DateTime @db.Date
+  saleValue               Decimal  @db.Decimal(15, 2)
+  accumulatedDepreciation Decimal  @db.Decimal(15, 2)
+  netBookValue            Decimal  @db.Decimal(15, 2)
+  gainLoss                Decimal  @db.Decimal(15, 2)
+  disposedById            String   @db.Uuid
+  createdAt               DateTime @default(now())
+
+  asset      Asset @relation(fields: [assetId], references: [id])
+  disposedBy User  @relation(fields: [disposedById], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  action     String
+  entityType String
+  entityId   String
+  oldValues  Json?
+  newValues  Json?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+}
